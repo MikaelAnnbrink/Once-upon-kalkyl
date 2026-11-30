@@ -78,6 +78,8 @@ freight = (
     | contains("Varubrev")
 )
 
+freight_rows = int(freight.sum())
+
 segment = pd.Series("", index=df.index)
 segment[books] = "Böcker"
 segment[photo_prints] = "Photo Prints"
@@ -119,7 +121,7 @@ else:
         "till total kostnaden."
     )
 
-col1, col2, col3, col4 = st.columns(4)
+col1, col2, col3, col4, col5 = st.columns(5)
 
 col1.metric(
     "Böcker",
@@ -139,6 +141,11 @@ col3.metric(
 col4.metric(
     "Total kostnad",
     f"{total_cost:,.2f} kr",
+)
+
+col5.metric(
+    "Antal fraktrader",
+    freight_rows,
 )
 
 st.subheader("Kostnadsfördelning")
@@ -225,4 +232,4 @@ st.download_button(
     data=csv_data,
     file_name="produktvolym.csv",
     mime="text/csv",
-)
+)    
