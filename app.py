@@ -1,5 +1,9 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
+
+PANTONE_121 = "#FFC845"
+INK = "#2B2B2B"
 
 st.set_page_config(
     page_title="Kostnads- och volymöversikt",
@@ -7,7 +11,35 @@ st.set_page_config(
     layout="wide",
 )
 
-st.title("Kostnads- och volymöversikt")
+st.markdown(
+    f"""
+    <style>
+    h1 {{
+        border-bottom: 5px solid {PANTONE_121};
+        padding-bottom: 6px;
+    }}
+    h3 {{
+        border-left: 6px solid {PANTONE_121};
+        padding-left: 10px;
+    }}
+    div[data-testid="stMetric"] {{
+        background: #FFF8E1;
+        border-left: 6px solid {PANTONE_121};
+        padding: 12px 14px;
+        border-radius: 8px;
+    }}
+    .heart {{
+        color: {PANTONE_121};
+    }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.markdown(
+    '# Kostnads- och volymöversikt <span class="heart">♥</span>',
+    unsafe_allow_html=True,
+)
 st.write(
     "Ladda upp en Excel-fil för att beräkna kostnader för Böcker, "
     "Photo Prints och Frakter, samt antal produkter per produkttyp."
@@ -105,6 +137,8 @@ segment_costs = (
     .sum()
 )
 
+segment_row_counts = segment[segment != ""].value_counts()
+
 total_cost = cost.sum()
 segment_total = segment_costs.sum()
 
@@ -161,11 +195,19 @@ segment_table["Andel"] = (
     segment_table["Kostnad"] / total_cost
 )
 
+segment_table["Antal rader"] = (
+    segment_table["Segment"]
+    .map(segment_row_counts)
+    .fillna(0)
+    .astype(int)
+)
+
 st.dataframe(
     segment_table.style.format(
         {
             "Kostnad": "{:,.2f} kr",
             "Andel": "{:.1%}",
+            "Antal rader": "{:,}",
         }
     ),
     use_container_width=True,
@@ -201,23 +243,101 @@ for product_type in product_types:
 
 counts_table = pd.DataFrame(product_counts)
 
+total_products = counts_table["Antal produkter"].sum()
+
 counts_table["Andel"] = (
-    counts_table["Antal produkter"]
-    / counts_table["Antal produkter"].sum()
+    counts_table["Antal produkter"] / total_products
+    if total_products > 0
+    else 0
 )
 
-st.dataframe(
-    counts_table.style.format(
-        {
-            "Andel": "{:.1%}",
-        }
-    ),
-    use_container_width=True,
-    hide_index=True,
+rows_html = ""
+
+for _, row in counts_table.iterrows():
+    value = int(row["Antal produkter"])
+    rows_html += (
+        "<tr>"
+        f"<td>{row['Produkttyp']}</td>"
+        f"<td class='num'>{value:,}".replace(",", " ")
+        + f"<button class='copy' title='Kopiera' "
+        f"onclick='copyValue(this, \"{value}\")'>&#x2398;</button></td>"
+        f"<td class='num'>{row['Andel']:.1%}</td>"
+        "</tr>"
+    )
+
+table_html = f"""
+<style>
+  body {{ font-family: sans-serif; margin: 0; color: {INK}; }}
+  table {{ width: 100%; border-collapse: collapse; }}
+  th {{
+    text-align: left;
+    background: #FFF8E1;
+    border-bottom: 3px solid {PANTONE_121};
+    padding: 8px 10px;
+    font-size: 14px;
+  }}
+  td {{
+    padding: 8px 10px;
+    border-bottom: 1px solid #eee;
+    font-size: 14px;
+  }}
+  td.num, th.num {{ text-align: right; }}
+  .copy {{
+    margin-left: 8px;
+    border: 1px solid {PANTONE_121};
+    background: #fff;
+    color: {INK};
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    padding: 0 6px;
+  }}
+  .copy:hover {{ background: {PANTONE_121}; }}
+</style>
+<table>
+  <thead>
+    <tr>
+      <th>Produkttyp</th>
+      <th class="num">Antal produkter</th>
+      <th class="num">Andel</th>
+    </tr>
+  </thead>
+  <tbody>{rows_html}</tbody>
+</table>
+<script>
+function copyValue(button, text) {{
+  var done = function() {{
+    var old = button.innerHTML;
+    button.innerHTML = "&#10003;";
+    setTimeout(function() {{ button.innerHTML = old; }}, 1200);
+  }};
+  var fallback = function() {{
+    var area = document.createElement("textarea");
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand("copy");
+    document.body.removeChild(area);
+    done();
+  }};
+  if (navigator.clipboard && window.isSecureContext) {{
+    navigator.clipboard.writeText(text).then(done).catch(fallback);
+  }} else {{
+    fallback();
+  }}
+}}
+</script>
+"""
+
+components.html(
+    table_html,
+    height=45 + 38 * len(counts_table),
+    scrolling=False,
 )
 
 st.bar_chart(
-    counts_table.set_index("Produkttyp")["Antal produkter"]
+    counts_table.set_index("Produkttyp")["Antal produkter"],
+    color=PANTONE_121,
 )
 
 st.subheader("Ladda ner resultat")
